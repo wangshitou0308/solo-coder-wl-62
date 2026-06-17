@@ -1,0 +1,183 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ORGANIZER
+  VENDOR
+}
+
+enum MarketTheme {
+  HANDMADE
+  FOOD
+  FARM
+  SECONDHAND
+  CULTURAL
+  OTHER
+}
+
+enum FeeType {
+  FREE
+  FIXED
+  PERCENTAGE
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+  CANCELLED
+}
+
+enum CheckInStatus {
+  PENDING
+  PRESENT
+  ABSENT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  password     String
+  name         String
+  phone        String?
+  avatar       String?
+  role         UserRole
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  organizerMarkets   Market[]      @relation("OrganizerMarkets")
+  vendorApplications Application[] @relation("VendorApplications")
+}
+
+model Market {
+  id              String   @id @default(cuid())
+  name            String
+  theme           MarketTheme
+  description     String?
+  startDate       DateTime
+  endDate         DateTime
+  startTime       String
+  endTime         String
+  address         String
+  city            String
+  district        String
+  coverImage      String?
+  layoutImage     String?
+  layoutData      Json?
+  feeType         FeeType
+  feeAmount       Float    @default(0)
+  feePercentage   Float    @default(0)
+  deadline        DateTime
+  notice          String?
+  totalStalls     Int      @default(0)
+  remainingStalls Int      @default(0)
+  status          String   @default("DRAFT")
+  organizerId     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organizer     User          @relation("OrganizerMarkets", fields: [organizerId], references: [id])
+  applications  Application[] @relation("MarketApplications")
+  stalls        Stall[]
+  checkIns      CheckIn[]     @relation("MarketCheckIns")
+  payments      Payment[]     @relation("MarketPayments")
+  issues        Issue[]
+}
+
+model Stall {
+  id            String  @id @default(cuid())
+  marketId      String
+  stallNumber   String
+  area          String?
+  zone          String?
+  positionX     Int?
+  positionY     Int?
+  width         Int?
+  height        Int?
+  status        String  @default("AVAILABLE")
+  applicationId String? @unique
+
+  market      Market       @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  application Application? @relation("StallAssignment", fields: [applicationId], references: [id])
+}
+
+model Application {
+  id               String            @id @default(cuid())
+  marketId         String
+  vendorId         String
+  stallName        String
+  category         String
+  areaRequired     Float
+  needsElectricity Boolean           @default(false)
+  electricityDesc  String?
+  stallPhotos      String[]
+  productPhotos    String[]
+  description      String?
+  status           ApplicationStatus @default(PENDING)
+  rejectReason     String?
+  assignedStallId  String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  market   Market    @relation("MarketApplications", fields: [marketId], references: [id], onDelete: Cascade)
+  vendor   User      @relation("VendorApplications", fields: [vendorId], references: [id])
+  stall    Stall?    @relation("StallAssignment")
+  payments Payment[] @relation("ApplicationPayments")
+  checkIn  CheckIn?  @relation("ApplicationCheckIn")
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  applicationId String
+  marketId      String
+  amount        Float
+  method        String
+  receiptUrl    String?
+  status        String   @default("PENDING")
+  paidAt        DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application Application @relation("ApplicationPayments", fields: [applicationId], references: [id], onDelete: Cascade)
+  market      Market      @relation("MarketPayments", fields: [marketId], references: [id], onDelete: Cascade)
+}
+
+model CheckIn {
+  id            String         @id @default(cuid())
+  applicationId String         @unique
+  marketId      String
+  vendorId      String
+  status        CheckInStatus  @default(PENDING)
+  checkInTime   DateTime?
+  notes         String?
+  qrCode        String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  application Application @relation("ApplicationCheckIn", fields: [applicationId], references: [id], onDelete: Cascade)
+  market      Market      @relation("MarketCheckIns", fields: [marketId], references: [id], onDelete: Cascade)
+}
+
+model Issue {
+  id          String   @id @default(cuid())
+  marketId    String
+  stallId     String?
+  reporterId  String
+  title       String
+  description String
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  market Market @relation(fields: [marketId], references: [id], onDelete: Cascade)
+}

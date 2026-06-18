@@ -24,7 +24,13 @@ export async function PATCH(
     const allowed = ['category', 'description', 'needsElectricity', 'electricityDesc', 'areaRequired', 'stallPhotos', 'productPhotos'];
     const updateData: any = {};
     Object.keys(body).forEach((key) => {
-      if (allowed.includes(key)) updateData[key] = body[key];
+      if (allowed.includes(key)) {
+        if (key === 'stallPhotos' || key === 'productPhotos') {
+          updateData[key] = JSON.stringify(body[key] || []);
+        } else {
+          updateData[key] = body[key];
+        }
+      }
     });
 
     const updated = await prisma.application.update({
@@ -32,7 +38,11 @@ export async function PATCH(
       data: updateData,
     });
 
-    return NextResponse.json(updated);
+    return NextResponse.json({
+      ...updated,
+      stallPhotos: updated.stallPhotos ? JSON.parse(updated.stallPhotos) : [],
+      productPhotos: updated.productPhotos ? JSON.parse(updated.productPhotos) : [],
+    });
   } catch (error: any) {
     return NextResponse.json(
       { error: error.message || '更新失败' },

@@ -3,6 +3,26 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { applicationSchema } from '@/lib/validations';
 
+function parsePhotos(data: any) {
+  if (!data) return [];
+  if (typeof data === 'string') {
+    try {
+      return JSON.parse(data);
+    } catch {
+      return [];
+    }
+  }
+  return data;
+}
+
+function serializeApplication(app: any) {
+  return {
+    ...app,
+    stallPhotos: parsePhotos(app.stallPhotos),
+    productPhotos: parsePhotos(app.productPhotos),
+  };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getCurrentUser();
@@ -61,7 +81,7 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
-    return NextResponse.json(applications);
+    return NextResponse.json(applications.map(serializeApplication));
   } catch (error: any) {
     return NextResponse.json(
       { error: error.message || '获取申请列表失败' },
@@ -109,12 +129,20 @@ export async function POST(request: NextRequest) {
 
     const application = await prisma.application.create({
       data: {
-        ...validated,
+        marketId: validated.marketId,
         vendorId: user.id,
+        stallName: validated.stallName,
+        category: validated.category,
+        areaRequired: validated.areaRequired,
+        needsElectricity: validated.needsElectricity,
+        electricityDesc: validated.electricityDesc,
+        stallPhotos: JSON.stringify(validated.stallPhotos || []),
+        productPhotos: JSON.stringify(validated.productPhotos || []),
+        description: validated.description,
       },
     });
 
-    return NextResponse.json(application);
+    return NextResponse.json(serializeApplication(application));
   } catch (error: any) {
     if (error.name === 'ZodError') {
       return NextResponse.json(

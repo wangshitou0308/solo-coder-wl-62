@@ -43,7 +43,13 @@ export async function GET(
       return NextResponse.json({ error: '市集不存在' }, { status: 404 });
     }
 
-    return NextResponse.json(market);
+    const appsWithPhotos = market.applications.map((app: any) => ({
+      ...app,
+      stallPhotos: app.stallPhotos ? JSON.parse(app.stallPhotos) : [],
+      productPhotos: app.productPhotos ? JSON.parse(app.productPhotos) : [],
+    }));
+
+    return NextResponse.json({ ...market, applications: appsWithPhotos });
   } catch (error: any) {
     return NextResponse.json(
       { error: error.message || '获取市集详情失败' },
